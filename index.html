@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>近期待办 · 可视化清单</title>
+<style>
+  :root{
+    --cream:#f6f0e5;
+    --paper:#fffdf8;
+    --paper-2:#faf4e9;
+    --ink:#4d4437;
+    --ink-soft:#877c6b;
+    --ink-faint:#ab9f8f;
+    --line:#e8ddca;
+    --line-soft:#f1e8d9;
+    --sage:#8bab97;
+    --sage-deep:#6d8f7c;
+    --blue:#9db7c7;
+    --terra:#c98467;
+    --mustard:#d3a764;
+    --shadow-sm:0 4px 14px rgba(122,102,80,.08);
+    --shadow-md:0 14px 34px rgba(122,102,80,.10);
+    --shadow-lg:0 24px 54px rgba(110,92,70,.16);
+    --radius:20px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--cream);
+    color:var(--ink);
+    font-family:"Segoe UI","PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    font-size:14px;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.6;
+  }
+  body.dragging{cursor:grabbing;user-select:none;}
+  button{font-family:inherit;}
+  ::selection{background:rgba(139,171,151,.28);}
+  ::-webkit-scrollbar{width:10px;height:10px;}
+  ::-webkit-scrollbar-thumb{background:#dcd1bd;border-radius:10px;border:3px solid transparent;background-clip:content-box;}
+  ::-webkit-scrollbar-track{background:transparent;}
+
+  /* ---------- 落地窗外的风景 ---------- */
+  .scenery{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
+  .scenery svg{width:100%;height:100%;display:block;}
+  .scenery::after{
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(180deg,
+      rgba(253,249,241,.62) 0%,
+      rgba(253,249,241,.20) 30%,
+      rgba(250,243,231,.46) 66%,
+      rgba(247,240,228,.88) 100%);
+  }
+  .window-bars{position:absolute;inset:0;}
+  .window-bars i{
+    position:absolute;top:0;bottom:0;width:16px;opacity:.30;filter:blur(1.5px);
+    background:linear-gradient(90deg,rgba(255,255,255,.7),rgba(255,255,255,.16) 55%,rgba(255,255,255,0));
+  }
+  .window-bars i:nth-child(1){left:31.5%;}
+  .window-bars i:nth-child(2){left:65.5%;}
+
+  .app{position:relative;z-index:1;max-width:1500px;margin:0 auto;padding:24px 26px 46px;}
+
+  /* ---------- header ---------- */
+  .top{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:18px;}
+  .brand{display:flex;align-items:center;gap:13px;}
+  .logo{
+    width:48px;height:48px;border-radius:50%;flex:0 0 auto;
+    background:linear-gradient(150deg,#fffdf6,#f4ead9);
+    border:1px solid #e8dcc9;
+    display:grid;place-items:center;
+    box-shadow:0 6px 16px rgba(140,116,88,.12), 0 1px 0 #fff inset;
+  }
+  .logo svg{width:26px;height:26px;}
+  .brand h1{
+    font-size:21px;margin:0;letter-spacing:1.5px;font-weight:600;
+    font-family:Georgia,"Songti SC","Noto Serif SC",serif;
+  }
+  .brand .sub{margin:3px 0 0;font-size:12px;color:var(--ink-soft);letter-spacing:.3px;}
+  .brand .sub b{color:var(--sage-deep);font-weight:600;font-variant-numeric:tabular-nums;}
+
+  .overview{display:flex;align-items:center;gap:9px;flex-wrap:wrap;}
+  .stat{
+    min-width:76px;padding:8px 12px;border-radius:14px;text-align:center;
+    background:rgba(255,252,245,.82);
+    border:1px solid rgba(255,255,255,.8);
+    box-shadow:var(--shadow-sm);
+  }
+  .stat b{display:block;font-size:18px;line-height:1.2;font-variant-numeric:tabular-nums;font-weight:600;}
+  .stat span{font-size:11px;color:var(--ink-faint);}
+  .stat.over b{color:var(--terra);}
+  .stat.done b{color:var(--sage-deep);}
+  .progress{
+    width:134px;height:8px;border-radius:99px;background:#ede3d2;overflow:hidden;
+    border:1px solid rgba(255,255,255,.8);
+  }
+  .progress i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#a7c2b0,#7d9f8b);transition:width .4s ease;}
+
+  /* ---------- panels ---------- */
+  .panel{
+    background:rgba(255,253,247,.80);
+    backdrop-filter:blur(18px) saturate(1.04);
+    -webkit-backdrop-filter:blur(18px) saturate(1.04);
+    border:1px solid rgba(255,255,255,.72);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow-md), inset 0 1px 0 rgba(255,255,255,.9);
+  }
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 18px 11px;flex-wrap:wrap;}
+  .panel-head h2{margin:0;font-size:14px;font-weight:600;letter-spacing:.6px;display:flex;align-items:center;gap:8px;color:var(--ink);}
+  .panel-head h2::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--sage);box-shadow:0 0 0 3px rgba(139,171,151,.16);}
+  .count{font-size:11px;color:var(--ink-soft);font-weight:500;background:rgba(255,255,255,.7);border:1px solid var(--line-soft);border-radius:99px;padding:1px 9px;}
+
+  /* ---------- composer ---------- */
+  .composer{
+    display:grid;
+    grid-template-columns:210px 132px minmax(0,1fr) auto;
+    grid-template-areas:"title title title title" "due prio . btn";
+    gap:10px;
+    padding:13px;margin-bottom:16px;
+    background:rgba(255,252,245,.86);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.78);border-radius:var(--radius);
+    box-shadow:var(--shadow-md), inset 0 1px 0 rgba(255,255,255,.9);
+  }
+  .composer input,.composer select{
+    width:100%;background:#fffdf8;border:1px solid var(--line);color:var(--ink);
+    border-radius:13px;padding:11px 14px;font-size:13.5px;outline:none;
+    transition:border-color .18s,box-shadow .18s;min-height:44px;
+  }
+  #qTitle{
+    grid-area:title;min-height:62px;padding:16px 18px;font-size:15px;border-radius:15px;
+  }
+  #qDue{grid-area:due;}
+  #qPrio{grid-area:prio;}
+  .composer .btn.primary{grid-area:btn;min-height:46px;padding:0 26px;font-size:14px;}
+  .composer input::placeholder{color:var(--ink-faint);}
+  .composer input:focus,.composer select:focus{border-color:#a9c3b1;box-shadow:0 0 0 3px rgba(139,171,151,.16);}
+  .composer input[type="datetime-local"]{color-scheme:light;font-size:12.5px;}
+  .btn{
+    border:1px solid var(--line);background:#fffdf8;color:var(--ink);
+    border-radius:13px;padding:10px 16px;font-size:13px;cursor:pointer;
+    transition:transform .12s,background .18s,border-color .18s,box-shadow .18s;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
+  }
+  .btn:hover{background:#fdf7ec;border-color:#ddcdb5;box-shadow:var(--shadow-sm);}
+  .btn:active{transform:translateY(1px);}
+  .btn.primary{
+    background:linear-gradient(135deg,#87a992,#6e8f7c);
+    color:#fdfaf3;font-weight:600;border-color:#6e8f7c;
+    box-shadow:0 8px 18px rgba(110,143,124,.26);
+  }
+  .btn.primary:hover{filter:brightness(1.04);box-shadow:0 10px 22px rgba(110,143,124,.3);}
+  .btn.ghost{background:transparent;}
+  .btn.tiny{padding:6px 11px;font-size:11.5px;border-radius:10px;}
+  .btn.on{border-color:#a9c3b1;color:var(--sage-deep);background:#f2f7f2;}
+  .btn.danger-text{color:var(--terra);border-color:#ecd5c9;}
+
+  /* ---------- timeline ---------- */
+  .timeline-panel{margin-bottom:16px;overflow:hidden;}
+  .tl-hint{font-size:11.5px;color:var(--ink-faint);}
+  .tl-scroll{overflow-x:auto;overflow-y:hidden;padding:0 4px 8px;}
+  .tl-track{position:relative;height:216px;min-width:100%;}
+  .tl-track .tl-empty{
+    position:absolute;inset:0;display:grid;place-items:center;
+    color:var(--ink-faint);font-size:13px;letter-spacing:.3px;
+  }
+  .tl-line{position:absolute;top:74px;height:2px;border-radius:2px;background:linear-gradient(90deg,rgba(157,183,199,.85),rgba(160,188,167,.85));}
+  .tl-node{position:absolute;top:0;width:176px;height:100%;cursor:default;}
+  .tl-time{position:absolute;left:1px;top:42px;font-size:11.5px;color:var(--ink-soft);white-space:nowrap;letter-spacing:.2px;}
+  .tl-node.over .tl-time{color:var(--terra);}
+  .tl-dot{
+    position:absolute;left:0;top:74px;width:13px;height:13px;border-radius:50%;
+    transform:translate(-50%,-50%);background:var(--paper);border:2.5px solid var(--blue);
+    box-shadow:0 2px 6px rgba(140,116,88,.14);z-index:2;transition:transform .16s;
+  }
+  .tl-node.p-high .tl-dot{border-color:var(--terra);}
+  .tl-node.p-mid .tl-dot{border-color:var(--mustard);}
+  .tl-node.p-low .tl-dot{border-color:var(--sage);}
+  .tl-node:hover .tl-dot{transform:translate(-50%,-50%) scale(1.28);}
+  .tl-body{
+    position:absolute;left:0;top:94px;width:168px;
+    background:#fffdf9;border:1px solid var(--line-soft);border-left:3px solid var(--blue);
+    border-radius:13px;padding:10px 11px;
+    box-shadow:var(--shadow-sm);
+    transition:background .18s,box-shadow .18s,transform .16s;
+  }
+  .tl-node.p-high .tl-body{border-left-color:var(--terra);}
+  .tl-node.p-mid .tl-body{border-left-color:var(--mustard);}
+  .tl-node.p-low .tl-body{border-left-color:var(--sage);}
+  .tl-node:hover .tl-body{background:#fffefb;transform:translateY(-2px);box-shadow:0 10px 22px rgba(122,102,80,.13);}
+  .tl-title{font-size:12.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink);}
+  .tl-node.done{opacity:.5;}
+  .tl-node.done .tl-title{text-decoration:line-through;color:var(--ink-soft);}
+  .tl-now{position:absolute;top:22px;bottom:10px;width:0;border-left:1.5px dashed rgba(139,171,151,.75);z-index:3;}
+  .tl-now span{
+    position:absolute;top:0;left:0;transform:translateX(-50%);
+    font-size:10.5px;color:#fdfaf3;background:var(--sage-deep);border-radius:99px;
+    padding:2px 10px;white-space:nowrap;font-weight:600;letter-spacing:.6px;
+    box-shadow:0 4px 10px rgba(110,143,124,.3);
+  }
+
+  /* ---------- 时间链视图切换 ---------- */
+  .tl-switch{display:flex;gap:3px;background:#fffdf8;border:1px solid var(--line-soft);padding:3px;border-radius:11px;}
+  .tl-switch button{
+    border:0;background:transparent;color:var(--ink-soft);font-size:12px;
+    padding:5px 12px;border-radius:9px;cursor:pointer;transition:all .16s;
+  }
+  .tl-switch button:hover{color:var(--ink);background:#fdf7ec;}
+  .tl-switch button.active{background:#eef5ef;color:var(--sage-deep);font-weight:600;}
+
+  /* ---------- 折返（蛇形）时间链 ---------- */
+  .tl-scroll.snake{overflow:visible;padding:0 10px 10px;}
+  .tl-track.snake{height:auto;min-width:0;}
+  .tl-path{position:absolute;left:0;top:0;pointer-events:none;}
+  .tl-snode{position:absolute;width:158px;height:132px;}
+  .sn-time{
+    position:absolute;left:0;top:0;width:100%;text-align:center;
+    font-size:11px;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .tl-snode.over .sn-time{color:var(--terra);}
+  .sn-dot{
+    position:absolute;left:50%;top:30px;width:11px;height:11px;border-radius:50%;
+    transform:translate(-50%,-50%);background:var(--paper);border:2.5px solid var(--blue);
+    box-shadow:0 2px 6px rgba(140,116,88,.14);z-index:2;
+  }
+  .tl-snode.p-high .sn-dot{border-color:var(--terra);}
+  .tl-snode.p-mid .sn-dot{border-color:var(--mustard);}
+  .tl-snode.p-low .sn-dot{border-color:var(--sage);}
+  .sn-card{
+    position:absolute;left:0;top:44px;width:158px;height:88px;overflow:hidden;
+    background:#fffdf9;border:1px solid var(--line-soft);border-top:3px solid var(--blue);
+    border-radius:12px;padding:8px 10px;box-shadow:var(--shadow-sm);
+  }
+  .tl-snode.p-high .sn-card{border-top-color:var(--terra);}
+  .tl-snode.p-mid .sn-card{border-top-color:var(--mustard);}
+  .tl-snode.p-low .sn-card{border-top-color:var(--sage);}
+  .sn-title{
+    font-size:12px;line-height:1.45;color:var(--ink);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .sn-meta{font-size:10px;color:var(--ink-faint);margin-top:3px;}
+  .tl-snode.done{opacity:.5;}
+  .tl-snode.done .sn-title{text-decoration:line-through;color:var(--ink-soft);}
+
+  /* ---------- board ---------- */
+  .board-panel{overflow:hidden;margin-bottom:16px;}
+  .tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .chips{display:flex;gap:4px;background:#fffdf8;border:1px solid var(--line-soft);padding:3px;border-radius:11px;}
+  .chip{
+    border:0;background:transparent;color:var(--ink-soft);font-size:12px;
+    padding:5px 11px;border-radius:9px;cursor:pointer;transition:all .16s;
+  }
+  .chip:hover{color:var(--ink);background:#fdf7ec;}
+  .chip.active{background:#eef5ef;color:var(--sage-deep);font-weight:600;}
+  .search{
+    width:170px;background:#fffdf8;border:1px solid var(--line);color:var(--ink);
+    border-radius:11px;padding:8px 12px;font-size:12.5px;outline:none;transition:border-color .18s,box-shadow .18s;
+  }
+  .search:focus{border-color:#a9c3b1;box-shadow:0 0 0 3px rgba(139,171,151,.14);}
+  .search::placeholder{color:var(--ink-faint);}
+
+  .board-wrap{
+    position:relative;margin:4px 12px 12px;
+    border:1px solid rgba(232,221,202,.85);border-radius:18px;
+    background:rgba(255,253,248,.52);
+    box-shadow:inset 0 2px 14px rgba(180,158,128,.07);
+    overflow:hidden;
+  }
+  .board-wrap::before{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.7;
+    background-image:radial-gradient(circle,rgba(170,148,118,.16) 1px,transparent 1px);
+    background-size:26px 26px;
+    mask-image:linear-gradient(180deg,#000 65%,transparent);
+    -webkit-mask-image:linear-gradient(180deg,#000 65%,transparent);
+  }
+  .board{position:relative;min-height:720px;transition:outline-color .15s;}
+  .board.drop-hot{outline:2px dashed rgba(139,171,151,.7);outline-offset:-7px;border-radius:18px;}
+  .board-empty{
+    position:absolute;inset:0;display:none;flex-direction:column;gap:6px;
+    align-items:center;justify-content:center;text-align:center;color:var(--ink-faint);
+    pointer-events:none;font-size:13px;line-height:2;
+  }
+  .board-empty b{color:var(--ink-soft);font-weight:600;font-size:14.5px;}
+  .board-empty.show{display:flex;}
+
+  /* ---------- card ---------- */
+  .card{
+    position:absolute;left:0;top:0;width:256px;height:176px;
+    background:#fffdf9;
+    border:1px solid #efe5d5;border-radius:16px;
+    padding:12px 13px 11px;display:flex;flex-direction:column;gap:6px;
+    cursor:grab;touch-action:none;overflow:hidden;
+    box-shadow:0 6px 16px rgba(122,102,80,.10), 0 1px 0 #fff inset;
+    transition:box-shadow .18s,border-color .18s,transform .14s;
+    will-change:left,top;
+  }
+  .card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--blue);opacity:.75;}
+  .card.p-high::before{background:var(--terra);}
+  .card.p-mid::before{background:var(--mustard);}
+  .card.p-low::before{background:var(--sage);}
+  .card:hover{border-color:#e4d6c1;box-shadow:0 14px 30px rgba(122,102,80,.16), 0 1px 0 #fff inset;transform:translateY(-1px);}
+  .card:active{cursor:grabbing;}
+  .card.dragging{
+    z-index:99;cursor:grabbing;transform:scale(1.03) rotate(.5deg);
+    box-shadow:0 26px 48px rgba(110,92,70,.28), 0 0 0 1px rgba(139,171,151,.35);
+    border-color:#cfdccf;opacity:.97;
+  }
+  .card-head{display:flex;align-items:center;gap:6px;}
+  .prio{
+    font-size:10px;padding:2px 8px;border-radius:99px;letter-spacing:.5px;
+    background:#eef3f6;color:#5d8095;border:1px solid #dde8ee;
+  }
+  .card.p-high .prio{background:#fbede7;color:#b46a4d;border-color:#f0d5c9;}
+  .card.p-mid .prio{background:#fbf3e3;color:#b1853f;border-color:#f0e1c6;}
+  .card.p-low .prio{background:#eff5ef;color:#5f8371;border-color:#dbe7dd;}
+  .chip-due{
+    font-size:10px;color:var(--ink-soft);background:#faf5eb;
+    border:1px solid var(--line-soft);border-radius:99px;padding:2px 8px;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis;max-width:138px;
+  }
+  .chip-due.over{color:#b46a4d;border-color:#f0d5c9;background:#fbede7;}
+  .chip-due.none{color:var(--ink-faint);background:#faf8f3;}
+  .mini{
+    border:1px solid var(--line-soft);background:#fdfaf4;color:var(--ink-soft);
+    border-radius:9px;font-size:11px;padding:3px 8px;cursor:pointer;transition:all .15s;line-height:1.4;
+  }
+  .mini:hover{color:var(--ink);background:#faf3e6;border-color:#e2d3bb;}
+  .mini.ok{
+    margin-left:auto;width:24px;height:24px;padding:0;display:grid;place-items:center;
+    color:#5f8371;border-color:#dbe7dd;background:#eff5ef;font-size:12px;
+  }
+  .mini.ok:hover{background:#e2efe6;}
+  .mini.danger:hover{color:#b46a4d;border-color:#f0d5c9;background:#fbede7;}
+  .card-title{
+    margin:1px 0 0;font-size:16px;font-weight:700;line-height:1.45;color:var(--ink);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .card-note{
+    margin:0;font-size:12.5px;color:var(--ink-soft);line-height:1.55;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .card-foot{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:6px;}
+  .grip{font-size:10.5px;color:var(--ink-faint);letter-spacing:.6px;user-select:none;}
+  .foot-actions{display:flex;gap:5px;opacity:0;transition:opacity .16s;}
+  .card:hover .foot-actions,.card:focus-within .foot-actions{opacity:1;}
+
+  /* ---------- done panel ---------- */
+  .done-panel{overflow:hidden;transition:border-color .18s,box-shadow .18s;}
+  .done-panel.drop-hot{
+    border-color:#b7cbbb;
+    box-shadow:0 0 0 3px rgba(139,171,151,.14),var(--shadow-lg);
+  }
+  .done-panel .panel-head h2::before{background:var(--blue);box-shadow:0 0 0 3px rgba(157,183,199,.18);}
+  .done-list{
+    display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;
+    padding:0 16px 10px;min-height:44px;max-height:210px;overflow-y:auto;
+  }
+  .done-item{
+    flex:1 1 252px;max-width:352px;
+    display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border-radius:12px;
+    background:#fdfaf4;border:1px solid #f0e6d6;
+    cursor:grab;touch-action:none;transition:background .16s,border-color .16s,box-shadow .16s;
+  }
+  .done-item:hover{background:#fdf7ec;border-color:#e4d5bf;box-shadow:var(--shadow-sm);}
+  .done-item.dragging-src{opacity:.25;}
+  .done-check{
+    width:18px;height:18px;flex:0 0 auto;border-radius:50%;display:grid;place-items:center;
+    background:#eaf2ec;color:#5f8371;font-size:10.5px;margin-top:1px;
+  }
+  .di-body{min-width:0;flex:1;}
+  .di-title{display:-webkit-box;font-size:12.5px;line-height:1.5;color:var(--ink-soft);text-decoration:line-through;
+    -webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;}
+  .di-meta{display:block;font-size:10.5px;color:var(--ink-faint);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .di-actions{display:flex;gap:4px;opacity:0;transition:opacity .16s;flex:0 0 auto;}
+  .done-item:hover .di-actions{opacity:1;}
+  .done-empty{
+    flex:1 1 100%;padding:24px 18px;text-align:center;color:var(--ink-faint);font-size:12.5px;line-height:2;
+    border:1px dashed #e4d7c2;border-radius:14px;background:rgba(255,253,248,.5);
+  }
+  .done-hint{
+    padding:2px 16px 11px;font-size:11px;color:var(--ink-faint);line-height:1.8;
+  }
+  @media (hover:none){
+    .foot-actions,.di-actions{opacity:1;}
+  }
+
+  /* ---------- drag ghost ---------- */
+  /* ---------- 拖动浮层 ---------- */
+  .drag-ghost{
+    position:fixed!important;margin:0!important;z-index:9999;pointer-events:none;
+    transition:none!important;opacity:.98;
+    box-shadow:0 22px 46px rgba(110,92,70,.30);
+    border-color:#cfdccf!important;
+    will-change:transform;
+  }
+
+  /* ---------- modal ---------- */
+  .modal{
+    position:fixed;inset:0;z-index:500;display:grid;place-items:center;
+    background:rgba(246,240,229,.62);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);padding:20px;
+    animation:fade .16s ease;
+  }
+  .modal[hidden]{display:none;}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .modal-card{
+    width:min(520px,100%);background:#fffdf8;
+    border:1px solid #efe4d3;border-radius:22px;box-shadow:var(--shadow-lg), inset 0 1px 0 #fff;
+    padding:22px;animation:pop .2s cubic-bezier(.2,.9,.3,1.2);
+  }
+  @keyframes pop{from{transform:translateY(10px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+  .modal-card h3{margin:0 0 4px;font-size:16px;font-weight:600;letter-spacing:.4px;}
+  .modal-card .modal-sub{margin:0 0 17px;color:var(--ink-faint);font-size:12px;}
+  .field{display:block;margin-bottom:13px;}
+  .field > span{display:block;font-size:11.5px;color:var(--ink-soft);margin-bottom:6px;letter-spacing:.3px;}
+  .field input,.field select,.field textarea{
+    width:100%;background:#fdfaf4;border:1px solid var(--line);color:var(--ink);
+    border-radius:12px;padding:10px 13px;font-size:13.5px;outline:none;font-family:inherit;
+    transition:border-color .16s,box-shadow .16s;
+  }
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:#a9c3b1;box-shadow:0 0 0 3px rgba(139,171,151,.15);background:#fffdf9;}
+  .field textarea{resize:vertical;min-height:66px;line-height:1.6;}
+  .field input[type="datetime-local"]{color-scheme:light;}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .modal-foot{display:flex;align-items:center;gap:8px;margin-top:18px;}
+  .modal-foot .spacer{flex:1;}
+
+  /* ---------- 应用内确认框（不用浏览器原生 confirm） ---------- */
+  .dialog{
+    position:fixed;inset:0;z-index:600;display:grid;place-items:center;
+    background:rgba(246,240,229,.55);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);padding:20px;
+    animation:fade .14s ease;
+  }
+  .dialog[hidden]{display:none;}
+  .dialog-card{
+    width:min(380px,100%);background:#fffdf8;border:1px solid #efe4d3;border-radius:18px;
+    box-shadow:var(--shadow-lg), inset 0 1px 0 #fff;padding:20px;
+    animation:pop .18s cubic-bezier(.2,.9,.3,1.2);
+  }
+  .dialog-card h3{margin:0 0 8px;font-size:15px;font-weight:600;letter-spacing:.4px;}
+  .dialog-card p{margin:0;font-size:13px;line-height:1.7;color:var(--ink-soft);}
+  .dialog-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
+  .btn.danger{
+    background:#fdf1ec;border-color:#eccfc2;color:#b4512f;font-weight:600;
+  }
+  .btn.danger:hover{background:#fbe7de;border-color:#e2b9a7;}
+
+  footer.foot{
+    margin-top:20px;display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;
+    text-align:center;font-size:11.5px;color:var(--ink-faint);letter-spacing:.3px;
+  }
+  .save-state{display:inline-flex;align-items:center;gap:6px;}
+  .save-state::before{content:"";width:7px;height:7px;border-radius:50%;background:#9dbfa9;box-shadow:0 0 0 3px rgba(157,191,169,.16);}
+  .save-state.warn{color:#b46a4d;}
+  .save-state.warn::before{background:var(--terra);box-shadow:0 0 0 3px rgba(201,132,103,.16);}
+  .foot-tools{display:flex;gap:7px;}
+  .storage-alert{
+    position:fixed;top:16px;right:16px;z-index:400;display:none;align-items:center;gap:8px;
+    padding:9px 13px;border-radius:12px;font-size:12px;cursor:pointer;
+    background:#fff6f0;border:1px solid #f0d5c9;color:#b46a4d;
+    box-shadow:var(--shadow-md);
+  }
+  .storage-alert.show{display:flex;}
+
+  @media (max-width:640px){
+    .app{padding:18px 14px 38px;}
+    .composer{grid-template-columns:1fr;grid-template-areas:"title" "due" "prio" "btn";}
+    #qTitle{min-height:56px;font-size:14.5px;}
+    .overview{width:100%;}
+    .progress{flex:1;min-width:80px;}
+    .search{width:120px;}
+    .board-wrap{margin:4px 6px 8px;}
+    .board{min-height:620px;}
+    .done-item{flex:1 1 100%;max-width:none;}
+  }
+</style>
+</head>
+<body>
+<div class="scenery" aria-hidden="true">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#cbe3e9"/>
+        <stop offset="42%" stop-color="#e6f0ec"/>
+        <stop offset="76%" stop-color="#f8f0de"/>
+        <stop offset="100%" stop-color="#f5ebd9"/>
+      </linearGradient>
+      <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#fff9e9" stop-opacity=".95"/>
+        <stop offset="55%" stop-color="#ffefcb" stop-opacity=".45"/>
+        <stop offset="100%" stop-color="#ffe8bb" stop-opacity="0"/>
+      </radialGradient>
+      <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#cbdbd0"/><stop offset="100%" stop-color="#b9ccbd"/>
+      </linearGradient>
+      <linearGradient id="hillMid" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#a9c2b0"/><stop offset="100%" stop-color="#93b09d"/>
+      </linearGradient>
+      <linearGradient id="meadow" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#b6cbab"/><stop offset="100%" stop-color="#a5bd9a"/>
+      </linearGradient>
+    </defs>
+    <rect width="1440" height="900" fill="url(#sky)"/>
+    <circle cx="1118" cy="206" r="210" fill="url(#sunGlow)"/>
+    <circle cx="1118" cy="206" r="54" fill="#fff7e2" opacity=".9"/>
+    <g style="filter:blur(20px)" opacity=".7">
+      <ellipse cx="300" cy="206" rx="186" ry="44" fill="#fffdf6"/>
+      <ellipse cx="430" cy="178" rx="120" ry="32" fill="#fffdf6"/>
+      <ellipse cx="880" cy="150" rx="164" ry="36" fill="#fffdf8"/>
+      <ellipse cx="748" cy="262" rx="204" ry="40" fill="#ffffff" opacity=".6"/>
+      <ellipse cx="240" cy="330" rx="150" ry="30" fill="#ffffff" opacity=".45"/>
+    </g>
+    <path d="M0 556 C 180 498, 342 520, 520 558 C 700 598, 842 528, 1012 544 C 1182 560, 1320 518, 1440 544 L1440 900 L0 900Z" fill="url(#hillFar)" opacity=".85"/>
+    <path d="M0 658 C 162 608, 322 648, 482 678 C 642 708, 802 638, 982 658 C 1162 678, 1312 638, 1440 664 L1440 900 L0 900Z" fill="url(#hillMid)" opacity=".9"/>
+    <g style="filter:blur(12px)" opacity=".72">
+      <path d="M0 762 C 222 720, 382 782, 562 782 C 762 782, 902 720, 1082 750 C 1242 776, 1362 742, 1440 760 L1440 900 L0 900Z" fill="url(#meadow)"/>
+    </g>
+    <g opacity=".5">
+      <circle cx="1188" cy="556" r="48" fill="#8dab99"/>
+      <circle cx="1254" cy="592" r="31" fill="#7e9d8c"/>
+      <rect x="1178" y="580" width="9" height="120" rx="4.5" fill="#8e897b" opacity=".45"/>
+    </g>
+    <g style="filter:blur(2px)" opacity=".45">
+      <circle cx="118" cy="640" r="36" fill="#95ae9c"/>
+      <circle cx="170" cy="668" r="23" fill="#88a192"/>
+    </g>
+  </svg>
+  <div class="window-bars"><i></i><i></i></div>
+</div>
+
+<div class="app">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="12" r="8.4" stroke="#7d9f8b" stroke-width="1.5"/>
+          <path d="M12 7.4V12l3.1 2" stroke="#c98467" stroke-width="1.7" stroke-linecap="round"/>
+          <circle cx="12" cy="12" r="1.2" fill="#7d9f8b"/>
+        </svg>
+      </div>
+      <div>
+        <h1>近期待办</h1>
+        <p class="sub"><b id="nowClock">--:--:--</b> · 把今天要做的事，轻轻放上来</p>
+      </div>
+    </div>
+
+    <div class="overview">
+      <div class="stat"><b id="statOpen">0</b><span>未完成</span></div>
+      <div class="stat"><b id="statToday">0</b><span>今日到期</span></div>
+      <div class="stat over"><b id="statOver">0</b><span>已逾期</span></div>
+      <div class="stat done"><b id="statDone">0</b><span>已完成</span></div>
+      <div class="progress" title="完成进度"><i id="progressBar"></i></div>
+    </div>
+  </header>
+
+  <form class="composer" id="quickForm" autocomplete="off">
+    <input id="qTitle" type="text" placeholder="记一件待办，例如：整理本周项目周报（Enter 快速添加）" maxlength="120">
+    <input id="qDue" type="datetime-local" title="可选：设定时间后自动进入时间链">
+    <select id="qPrio" title="优先级">
+      <option value="high">高优先</option>
+      <option value="mid" selected>中优先</option>
+      <option value="low">低优先</option>
+    </select>
+    <button class="btn primary" type="submit">添加待办</button>
+  </form>
+
+  <section class="panel timeline-panel">
+    <div class="panel-head">
+      <h2>时间链 <span class="count" id="tlCount">0</span></h2>
+      <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+        <span class="tl-hint" id="tlHint">按时间自然排序 · 间隔越远，舒展得越开</span>
+        <div class="tl-switch" id="tlSwitch">
+          <button type="button" data-view="linear" class="active">横向</button>
+          <button type="button" data-view="snake">折返</button>
+        </div>
+      </div>
+    </div>
+    <div class="tl-scroll" id="tlScroll">
+      <div class="tl-track" id="tlTrack"></div>
+    </div>
+  </section>
+
+  <section class="panel board-panel">
+    <div class="panel-head">
+      <h2>未完成区 <span class="count" id="boardCount">0</span></h2>
+      <div class="tools">
+        <div class="chips" id="filterChips">
+          <button type="button" class="chip active" data-filter="all">全部</button>
+          <button type="button" class="chip" data-filter="today">今天</button>
+          <button type="button" class="chip" data-filter="overdue">逾期</button>
+          <button type="button" class="chip" data-filter="high">高优</button>
+        </div>
+        <input class="search" id="search" type="text" placeholder="搜索待办…">
+        <button class="btn tiny" id="arrangeBtn" type="button">自动整理</button>
+        <button class="btn tiny on" id="snapBtn" type="button" aria-pressed="true">吸附网格</button>
+      </div>
+    </div>
+    <div class="board-wrap" id="boardWrap">
+      <div class="board" id="board"></div>
+      <div class="board-empty" id="boardEmpty">
+        <b>桌面是空的</b>
+        <span>在上方输入框记下一件事，或双击这里直接放下一条<br>卡片可以随手挪动，拖到最下方就表示完成</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel done-panel" id="donePanel">
+    <div class="panel-head">
+      <h2>完成区 <span class="count" id="doneCount">0</span></h2>
+      <button class="btn tiny danger-text" id="clearDone" type="button">清空</button>
+    </div>
+    <div class="done-list" id="doneList"></div>
+    <div class="done-hint">把卡片拖到这里的任意位置，就算完成；从这边拖回上方画布，可以重新开始</div>
+  </section>
+
+  <footer class="foot">
+    <span class="save-state" id="saveState">数据已自动保存在本机</span>
+    <span class="foot-tools">
+      <button class="btn tiny" id="exportBtn" type="button">导出备份</button>
+      <button class="btn tiny" id="importBtn" type="button">导入备份</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
+    </span>
+  </footer>
+</div>
+
+<div class="storage-alert" id="storageAlert" hidden>当前浏览器禁止自动保存，点这里导出备份</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <h3 id="modalTitle">编辑待办</h3>
+    <p class="modal-sub">设了时间，这件事就会出现在时间链上</p>
+    <form id="editForm" autocomplete="off">
+      <label class="field">
+        <span>任务内容</span>
+        <input id="fTitle" type="text" maxlength="120" required placeholder="要做什么？">
+      </label>
+      <div class="row2">
+        <label class="field">
+          <span>时间（可选）</span>
+          <input id="fDue" type="datetime-local">
+        </label>
+        <label class="field">
+          <span>优先级</span>
+          <select id="fPrio">
+            <option value="high">高优先</option>
+            <option value="mid">中优先</option>
+            <option value="low">低优先</option>
+          </select>
+        </label>
+      </div>
+      <label class="field">
+        <span>备注（可选）</span>
+        <textarea id="fNote" rows="3" placeholder="补充说明…"></textarea>
+      </label>
+      <div class="modal-foot">
+        <button type="button" class="btn tiny danger-text" id="fDelete">删除</button>
+        <div class="spacer"></div>
+        <button type="button" class="btn" id="fCancel">取消</button>
+        <button type="submit" class="btn primary">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="dialog" id="dialog" hidden>
+  <div class="dialog-card" role="dialog" aria-modal="true">
+    <h3 id="dlgTitle">请确认</h3>
+    <p id="dlgMsg"></p>
+    <div class="dialog-foot">
+      <button class="btn" id="dlgCancel" type="button">取消</button>
+      <button class="btn danger" id="dlgOk" type="button">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const STORE_KEY = "shizhong.tasks.v1";
+  const CARD_W = 256, CARD_H = 176, PAD = 16, GAP = 16;
+  const PRIO_LABEL = { high: "高优先", mid: "中优先", low: "低优先" };
+  const PRIO_WEIGHT = { high: 0, mid: 1, low: 2 };
+
+  const canvas = $("#board");
+  const boardWrap = $("#boardWrap");
+  const boardEmpty = $("#boardEmpty");
+  const donePanel = $("#donePanel");
+  const doneList = $("#doneList");
+  const tlTrack = $("#tlTrack");
+  const tlScroll = $("#tlScroll");
+
+  let state = { tasks: [], filter: "all", query: "", snap: true, tlView: "linear" };
+  let drag = null;
+  let editing = null;
+
+  /* ---------------- utils ---------------- */
+  function uid(){ return "t_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7); }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+  }
+  function toMs(due){ return due ? new Date(due).getTime() : NaN; }
+  function sameDay(a, b){ return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+  function pad2(n){ return String(n).padStart(2, "0"); }
+  const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+  function fmtDue(due){
+    const d = new Date(due), now = new Date();
+    const hm = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+    const wd = WEEK[d.getDay()];
+    const tm = new Date(now); tm.setDate(now.getDate() + 1);
+    const yt = new Date(now); yt.setDate(now.getDate() - 1);
+    if (sameDay(d, now)) return "今天 " + hm + " · " + wd;
+    if (sameDay(d, tm)) return "明天 " + hm + " · " + wd;
+    if (sameDay(d, yt)) return "昨天 " + hm + " · " + wd;
+    const y = d.getFullYear() === now.getFullYear() ? "" : d.getFullYear() + "年";
+    return y + (d.getMonth() + 1) + "月" + d.getDate() + "日 " + hm + " · " + wd;
+  }
+  function fmtShort(due){
+    if (!due) return "";
+    const d = new Date(due), now = new Date();
+    const hm = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+    if (sameDay(d, now)) return hm;
+    return (d.getMonth() + 1) + "/" + d.getDate() + " " + hm;
+  }
+  function isOverdue(t){ return !t.done && t.due && toMs(t.due) < Date.now(); }
+  function isToday(due){
+    if (!due) return false;
+    return sameDay(new Date(due), new Date());
+  }
+  function overdueText(due){
+    const diff = Date.now() - toMs(due);
+    const mins = Math.floor(diff / 60000);
+    if (mins < 60) return "逾期 " + Math.max(1, mins) + " 分钟";
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return "逾期 " + hrs + " 小时";
+    return "逾期 " + Math.floor(hrs / 24) + " 天";
+  }
+  function nowLocalInput(d){
+    const x = d || new Date();
+    return x.getFullYear() + "-" + pad2(x.getMonth() + 1) + "-" + pad2(x.getDate()) +
+      "T" + pad2(x.getHours()) + ":" + pad2(x.getMinutes());
+  }
+  function getTask(id){ return state.tasks.find(t => t.id === id); }
+  function fmtStamp(iso){
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "—";
+    return fmtDue(nowLocalInput(d));
+  }
+
+  /* ---------------- storage ---------------- */
+  function showStorageAlert(){
+    const a = $("#storageAlert");
+    if (a) a.hidden = false;
+  }
+
+  function save(){
+    const payload = JSON.stringify({ tasks: state.tasks, snap: state.snap, tlView: state.tlView });
+    const el = $("#saveState");
+    try {
+      localStorage.setItem(STORE_KEY, payload);
+      const d = new Date();
+      if (el) {
+        el.classList.remove("warn");
+        el.textContent = "已自动保存 · " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+      }
+    } catch (e) {
+      if (el) {
+        el.classList.add("warn");
+        el.textContent = "当前浏览器禁止自动保存，请点「导出备份」保存数据";
+      }
+      showStorageAlert();
+    }
+  }
+
+  function seedTasks(){
+    const now = new Date();
+    const at = (offsetH) => {
+      const d = new Date(now.getTime() + offsetH * 3600000);
+      d.setSeconds(0, 0);
+      return nowLocalInput(d);
+    };
+    const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1); tomorrow.setHours(10, 0, 0, 0);
+    const in3 = new Date(now); in3.setDate(now.getDate() + 3); in3.setHours(15, 30, 0, 0);
+    return [
+      { id: uid(), title: "整理本周例会纪要", note: "把结论和待办责任人补全", due: at(-3), priority: "high", done: false, createdAt: new Date().toISOString(), completedAt: null, pos: { x: 16, y: 16 } },
+      { id: uid(), title: "和设计确认首页视觉", note: "重点看时间链的间距节奏", due: at(2), priority: "high", done: false, createdAt: new Date().toISOString(), completedAt: null, pos: { x: 288, y: 16 } },
+      { id: uid(), title: "提交需求评审文档", note: "", due: nowLocalInput(tomorrow), priority: "mid", done: false, createdAt: new Date().toISOString(), completedAt: null, pos: { x: 560, y: 16 } },
+      { id: uid(), title: "复盘本月项目进度", note: "输出一页纸总结", due: nowLocalInput(in3), priority: "low", done: false, createdAt: new Date().toISOString(), completedAt: null, pos: { x: 16, y: 208 } },
+      { id: uid(), title: "读完《深度工作》第 3 章", note: "没有时间限制的长期任务", due: null, priority: "low", done: false, createdAt: new Date().toISOString(), completedAt: null, pos: { x: 288, y: 208 } },
+      { id: uid(), title: "回复客户邮件", note: "", due: at(-6), priority: "mid", done: true, createdAt: new Date().toISOString(), completedAt: new Date().toISOString(), pos: { x: 560, y: 190 } }
+    ];
+  }
+
+  function load(){
+    let raw = null;
+    try { raw = localStorage.getItem(STORE_KEY); } catch (e) { raw = null; }
+    if (raw) {
+      try {
+        const data = JSON.parse(raw);
+        state.tasks = Array.isArray(data.tasks) ? data.tasks : [];
+        state.snap = data.snap !== false;
+        state.tlView = data.tlView === "snake" ? "snake" : "linear";
+      } catch (e) { state.tasks = []; }
+    } else {
+      state.tasks = seedTasks();
+      save();
+    }
+    normalizeTasks();
+    fixOverlaps();
+  }
+
+  /* 卡片变高后，旧布局可能出现轻微重叠：只做小幅度下移 */
+  function fixOverlaps(){
+    const open = state.tasks
+      .filter(t => !t.done && t.pos)
+      .sort((a, b) => a.pos.y - b.pos.y || a.pos.x - b.pos.x);
+    let moved = false;
+    for (let i = 1; i < open.length; i++) {
+      const cur = open[i];
+      for (let k = 0; k < 8; k++) {
+        let hit = null;
+        for (let j = 0; j < i; j++) {
+          const o = open[j];
+          if (Math.abs(o.pos.x - cur.pos.x) < CARD_W - 1 && Math.abs(o.pos.y - cur.pos.y) < CARD_H - 1) { hit = o; break; }
+        }
+        if (!hit) break;
+        cur.pos.y = hit.pos.y + CARD_H + GAP;
+        moved = true;
+      }
+    }
+    if (moved) save();
+  }
+
+  function normalizeTasks(){
+    state.tasks.forEach(t => {
+      if (!t.id) t.id = uid();
+      if (!t.priority) t.priority = "mid";
+      if (typeof t.done !== "boolean") t.done = false;
+      if (!t.pos || typeof t.pos.x !== "number" || typeof t.pos.y !== "number") t.pos = null;
+      if (!t.createdAt) t.createdAt = new Date().toISOString();
+    });
+  }
+
+  /* ---------------- 备份：导出 / 导入 ---------------- */
+  function exportBackup(){
+    const payload = {
+      app: "近期待办",
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      tasks: state.tasks,
+      snap: state.snap,
+      tlView: state.tlView
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const d = new Date();
+    a.href = url;
+    a.download = "近期待办备份-" + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) +
+      "-" + pad2(d.getHours()) + pad2(d.getMinutes()) + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  function importBackup(file){
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result));
+        const tasks = Array.isArray(data.tasks) ? data.tasks : (Array.isArray(data) ? data : null);
+        if (!tasks) throw new Error("格式不正确");
+        askConfirm("导入将替换当前 " + state.tasks.length + " 条待办，确定继续？", () => {
+          state.tasks = tasks;
+          if (data.snap !== undefined) state.snap = data.snap !== false;
+          if (data.tlView) state.tlView = data.tlView === "snake" ? "snake" : "linear";
+          normalizeTasks();
+          save();
+          renderAll();
+          syncSnapBtn();
+          syncTlSwitch();
+          showNotice("已导入 " + state.tasks.length + " 条待办");
+        }, "导入");
+      } catch (e) {
+        showNotice("导入失败：文件不是有效的备份 JSON");
+      }
+    };
+    reader.onerror = () => showNotice("读取文件失败，请重试");
+    reader.readAsText(file);
+  }
+
+  /* ---------------- stats ---------------- */
+  function renderStats(){
+    const open = state.tasks.filter(t => !t.done);
+    const done = state.tasks.filter(t => t.done);
+    const over = open.filter(isOverdue).length;
+    const today = open.filter(t => isToday(t.due)).length;
+    $("#statOpen").textContent = open.length;
+    $("#statDone").textContent = done.length;
+    $("#statOver").textContent = over;
+    $("#statToday").textContent = today;
+    const pct = state.tasks.length ? (done.length / state.tasks.length) * 100 : 0;
+    $("#progressBar").style.width = pct.toFixed(1) + "%";
+    $("#boardCount").textContent = open.length;
+    $("#doneCount").textContent = done.length;
+  }
+
+  /* ---------------- timeline ---------------- */
+  function gapFor(ms){
+    const hrs = Math.max(0, ms / 3600000);
+    const v = Math.log10(1 + hrs) / Math.log10(1 + 168);
+    return 26 + Math.min(1, v) * 104;
+  }
+
+  function renderTimeline(){
+    const list = state.tasks
+      .filter(t => t.due)
+      .sort((a, b) => toMs(a.due) - toMs(b.due));
+
+    $("#tlCount").textContent = list.length;
+    tlTrack.innerHTML = "";
+    tlTrack.classList.toggle("snake", state.tlView === "snake");
+    tlScroll.classList.toggle("snake", state.tlView === "snake");
+    tlTrack.style.width = "";
+    tlTrack.style.height = "";
+    $("#tlHint").textContent = state.tlView === "snake"
+      ? "蛇形折返排列 · 无需左右拖动 · 自动适应宽度"
+      : "按时间自然排序 · 间隔越远，舒展得越开";
+
+    if (!list.length) {
+      tlTrack.classList.remove("snake");
+      tlScroll.classList.remove("snake");
+      const em = document.createElement("div");
+      em.className = "tl-empty";
+      em.textContent = "还没有带时间的待办 · 给任务设定时间后，它会自动出现在这条时间链上";
+      tlTrack.appendChild(em);
+      tlTrack.style.width = "100%";
+      return;
+    }
+
+    if (state.tlView === "snake") renderSnake(list);
+    else renderLinear(list);
+  }
+
+  function renderLinear(list){
+    const NODE = 176;
+    const xs = [];
+    let x = 24;
+    list.forEach((t, i) => {
+      if (i > 0) x += NODE + gapFor(toMs(t.due) - toMs(list[i - 1].due));
+      xs.push(x);
+    });
+
+    const now = Date.now();
+    let nowX;
+    const firstMs = toMs(list[0].due);
+    const lastMs = toMs(list[list.length - 1].due);
+    if (now <= firstMs) {
+      nowX = Math.max(8, xs[0] - 22);
+    } else if (now >= lastMs) {
+      nowX = xs[xs.length - 1] + NODE + 20;
+    } else {
+      let idx = 0;
+      for (let i = 0; i < list.length - 1; i++) {
+        const a = toMs(list[i].due), b = toMs(list[i + 1].due);
+        if (now >= a && now <= b) { idx = i; break; }
+      }
+      const a = toMs(list[idx].due), b = toMs(list[idx + 1].due);
+      const frac = (now - a) / (b - a || 1);
+      nowX = xs[idx] + NODE + gapFor(b - a) * frac;
+    }
+
+    const total = Math.max(xs[xs.length - 1] + NODE + 24, nowX + 24, tlScroll.clientWidth || 0);
+    tlTrack.style.width = total + "px";
+
+    const line = document.createElement("div");
+    line.className = "tl-line";
+    line.style.left = xs[0] + "px";
+    line.style.width = Math.max(0, xs[xs.length - 1] - xs[0]) + "px";
+    tlTrack.appendChild(line);
+
+    list.forEach((t, i) => {
+      const node = document.createElement("div");
+      node.className = "tl-node p-" + t.priority + (t.done ? " done" : "") + (isOverdue(t) ? " over" : "");
+      node.style.left = xs[i] + "px";
+      node.dataset.id = t.id;
+      node.title = t.title;
+      node.innerHTML =
+        '<div class="tl-time">' + esc(fmtDue(t.due)) + (isOverdue(t) ? " · 逾期" : "") + "</div>" +
+        '<div class="tl-dot"></div>' +
+        '<div class="tl-body"><div class="tl-title">' + esc(t.title) + "</div></div>";
+      tlTrack.appendChild(node);
+    });
+
+    const nowEl = document.createElement("div");
+    nowEl.className = "tl-now";
+    nowEl.style.left = nowX + "px";
+    nowEl.innerHTML = "<span>现在</span>";
+    tlTrack.appendChild(nowEl);
+  }
+
+  function renderSnake(list){
+    const NODE_W = 158, GAP_X = 22, ROW_H = 168, PAD_S = 18, DOT_Y = 30, NODE_H = 132, NS = "http://www.w3.org/2000/svg";
+    tlTrack.style.width = "100%";
+    const W = tlTrack.clientWidth || tlScroll.clientWidth || 900;
+    const cols = Math.max(1, Math.floor((W - PAD_S * 2 + GAP_X) / (NODE_W + GAP_X)));
+    const rows = Math.ceil(list.length / cols);
+    const height = Math.max(150, (rows - 1) * ROW_H + NODE_H + 14);
+    tlTrack.style.height = height + "px";
+
+    function posOf(i){
+      const r = Math.floor(i / cols);
+      const k = i % cols;
+      const c = (r % 2 === 0) ? k : (cols - 1 - k);
+      return { x: PAD_S + c * (NODE_W + GAP_X), y: r * ROW_H, col: c };
+    }
+
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "tl-path");
+    svg.setAttribute("width", W);
+    svg.setAttribute("height", height);
+    svg.setAttribute("viewBox", "0 0 " + W + " " + height);
+
+    function addPath(d){
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", d);
+      p.setAttribute("fill", "none");
+      p.setAttribute("stroke", "#b9cbc0");
+      p.setAttribute("stroke-width", "2");
+      p.setAttribute("stroke-linecap", "round");
+      p.setAttribute("opacity", ".8");
+      svg.appendChild(p);
+    }
+
+    for (let r = 0; r < rows; r++) {
+      const start = r * cols;
+      const end = Math.min(start + cols, list.length) - 1;
+      if (end > start) {
+        const a = posOf(start), b = posOf(end);
+        addPath("M " + (a.x + NODE_W / 2) + " " + (a.y + DOT_Y) + " H " + (b.x + NODE_W / 2));
+      }
+    }
+
+    for (let r = 0; r < rows - 1; r++) {
+      const nextIdx = (r + 1) * cols;
+      if (nextIdx >= list.length) break;
+      const a = posOf(Math.min((r + 1) * cols, list.length) - 1);
+      const b = posOf(nextIdx);
+      const ax = a.x + NODE_W / 2, ay = a.y + DOT_Y;
+      const bx = b.x + NODE_W / 2, by = b.y + DOT_Y;
+      const gx = (a.col === cols - 1)
+        ? PAD_S + cols * (NODE_W + GAP_X) - GAP_X + 13
+        : Math.max(4, PAD_S - 13);
+      const dir = gx > ax ? 1 : -1;
+      const rr = 12;
+      addPath("M " + ax + " " + ay +
+        " H " + (gx - dir * rr) +
+        " Q " + gx + " " + ay + " " + gx + " " + (ay + rr) +
+        " V " + (by - rr) +
+        " Q " + gx + " " + by + " " + (gx - dir * rr) + " " + by +
+        " H " + bx);
+    }
+
+    tlTrack.appendChild(svg);
+
+    list.forEach((t, i) => {
+      const p = posOf(i);
+      const el = document.createElement("div");
+      el.className = "tl-snode p-" + t.priority + (t.done ? " done" : "") + (isOverdue(t) ? " over" : "");
+      el.style.left = p.x + "px";
+      el.style.top = p.y + "px";
+      el.title = t.title;
+      el.innerHTML =
+        '<span class="sn-time">' + esc(fmtDue(t.due)) + "</span>" +
+        '<span class="sn-dot"></span>' +
+        '<div class="sn-card"><div class="sn-title">' + esc(t.title) + "</div>" +
+        '<div class="sn-meta">' + PRIO_LABEL[t.priority] + (t.done ? " · 已完成" : (isOverdue(t) ? " · 已逾期" : "")) + "</div></div>";
+      tlTrack.appendChild(el);
+    });
+  }
+
+  /* ---------------- board ---------------- */
+  function colsCount(){
+    const w = canvas.clientWidth || boardWrap.clientWidth || 900;
+    return Math.max(1, Math.floor((w - PAD * 2 + GAP) / (CARD_W + GAP)));
+  }
+
+  function findFreeSpot(){
+    const cols = colsCount();
+    const occupied = state.tasks.filter(t => !t.done && t.pos);
+    for (let r = 0; r < 60; r++) {
+      for (let c = 0; c < cols; c++) {
+        const px = PAD + c * (CARD_W + GAP);
+        const py = PAD + r * (CARD_H + GAP);
+        const clash = occupied.some(t => Math.abs(t.pos.x - px) < CARD_W * 0.62 && Math.abs(t.pos.y - py) < CARD_H * 0.62);
+        if (!clash) return { x: px, y: py };
+      }
+    }
+    return { x: PAD, y: PAD };
+  }
+
+  function clampPos(x, y){
+    const w = canvas.clientWidth || 900;
+    const h = Math.max(canvas.clientHeight || 0, 720);
+    x = Math.max(8, Math.min(x, Math.max(8, w - CARD_W - 8)));
+    y = Math.max(8, Math.min(y, Math.max(8, h - CARD_H - 8)));
+    if (state.snap) {
+      x = Math.round(x / 8) * 8;
+      y = Math.round(y / 8) * 8;
+    }
+    return { x: Math.round(x), y: Math.round(y) };
+  }
+
+  function cmpTask(a, b){
+    const ad = a.due ? toMs(a.due) : Infinity;
+    const bd = b.due ? toMs(b.due) : Infinity;
+    if (ad !== bd) return ad - bd;
+    const aw = PRIO_WEIGHT[a.priority] || 0, bw = PRIO_WEIGHT[b.priority] || 0;
+    if (aw !== bw) return aw - bw;
+    return String(a.createdAt).localeCompare(String(b.createdAt));
+  }
+
+  function matchTask(t){
+    const q = state.query.trim().toLowerCase();
+    if (q) {
+      const hay = (t.title + " " + (t.note || "")).toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    if (state.filter === "today") return isToday(t.due);
+    if (state.filter === "overdue") return isOverdue(t);
+    if (state.filter === "high") return t.priority === "high";
+    return true;
+  }
+
+  function cardHTML(t, x, y){
+    const over = isOverdue(t);
+    const dueText = over
+      ? overdueText(t.due) + " · " + WEEK[new Date(t.due).getDay()]
+      : fmtDue(t.due);
+    const dueChip = t.due
+      ? '<span class="chip-due' + (over ? " over" : "") + '" title="' + esc(fmtDue(t.due)) + '">' + esc(dueText) + "</span>"
+      : '<span class="chip-due none">无时间</span>';
+    return '<article class="card p-' + t.priority + '" data-id="' + t.id + '" ' +
+      'style="left:' + x + "px;top:" + y + 'px" tabindex="0">' +
+      '<div class="card-head">' +
+        '<span class="prio">' + PRIO_LABEL[t.priority] + "</span>" +
+        dueChip +
+        '<button class="mini ok" data-act="done" title="标记完成" type="button">✓</button>' +
+      "</div>" +
+      '<h3 class="card-title">' + esc(t.title) + "</h3>" +
+      (t.note ? '<p class="card-note">' + esc(t.note) + "</p>" : "") +
+      '<div class="card-foot">' +
+        '<span class="grip">⠿ 拖动</span>' +
+        '<span class="foot-actions">' +
+          '<button class="mini" data-act="edit" type="button">编辑</button>' +
+          '<button class="mini danger" data-act="del" type="button">删除</button>' +
+        "</span>" +
+      "</div>" +
+    "</article>";
+  }
+
+  function renderBoard(){
+    const openAll = state.tasks.filter(t => !t.done);
+    openAll.forEach(t => { if (!t.pos) t.pos = findFreeSpot(); });
+    openAll.sort((a, b) => a.pos.y - b.pos.y || a.pos.x - b.pos.x);
+
+    const w = canvas.clientWidth || boardWrap.clientWidth || 900;
+    let maxY = 0;
+    let html = "";
+    openAll.forEach(t => {
+      const x = Math.max(8, Math.min(t.pos.x, Math.max(8, w - CARD_W - 8)));
+      const y = Math.max(8, t.pos.y);
+      maxY = Math.max(maxY, y + CARD_H);
+      if (!matchTask(t)) return;
+      html += cardHTML(t, x, y);
+    });
+    canvas.innerHTML = html;
+    canvas.style.height = Math.max(720, maxY + 110) + "px";
+    boardEmpty.classList.toggle("show", openAll.length === 0);
+  }
+
+  function renderDone(){
+    const done = state.tasks.filter(t => t.done).sort((a, b) => {
+      return String(b.completedAt || "").localeCompare(String(a.completedAt || ""));
+    });
+    const q = state.query.trim().toLowerCase();
+    const list = q ? done.filter(t => (t.title + " " + (t.note || "")).toLowerCase().includes(q)) : done;
+
+    if (!list.length) {
+      doneList.innerHTML = '<div class="done-empty">' + (done.length ? "没有匹配的已完成任务" : "还没有完成的任务<br>拖动卡片到这里试试") + "</div>";
+      return;
+    }
+    doneList.innerHTML = list.map(t => {
+      const meta = "完成于 " + fmtStamp(t.completedAt) +
+        (t.due ? " · 原定 " + fmtShort(t.due) : "");
+      return '<div class="done-item" data-id="' + t.id + '">' +
+        '<span class="done-check">✓</span>' +
+        '<span class="di-body">' +
+          '<span class="di-title">' + esc(t.title) + "</span>" +
+          '<span class="di-meta">' + esc(meta) + "</span>" +
+        "</span>" +
+        '<span class="di-actions">' +
+          '<button class="mini" data-act="restore" title="恢复为未完成" type="button">↩</button>' +
+          '<button class="mini danger" data-act="del" title="删除" type="button">✕</button>' +
+        "</span>" +
+      "</div>";
+    }).join("");
+  }
+
+  function renderAll(){
+    renderStats();
+    renderTimeline();
+    renderBoard();
+    renderDone();
+  }
+
+  /* ---------------- actions ---------------- */
+  function addTask(data){
+    const t = {
+      id: uid(),
+      title: data.title,
+      note: data.note || "",
+      due: data.due || null,
+      priority: data.priority || "mid",
+      done: false,
+      createdAt: new Date().toISOString(),
+      completedAt: null,
+      pos: data.pos || findFreeSpot()
+    };
+    state.tasks.push(t);
+    save();
+    renderAll();
+    return t;
+  }
+
+  function completeTask(id){
+    const t = getTask(id);
+    if (!t || t.done) return;
+    t.done = true;
+    t.completedAt = new Date().toISOString();
+    save();
+    renderAll();
+  }
+
+  function restoreTask(id, pos){
+    const t = getTask(id);
+    if (!t) return;
+    t.done = false;
+    t.completedAt = null;
+    if (pos) t.pos = pos;
+    else if (!t.pos) t.pos = findFreeSpot();
+    save();
+    renderAll();
+  }
+
+  function removeTask(id){
+    state.tasks = state.tasks.filter(t => t.id !== id);
+    save();
+    renderAll();
+  }
+
+  function arrange(){
+    const cols = colsCount();
+    state.tasks.filter(t => !t.done).sort(cmpTask).forEach((t, i) => {
+      t.pos = {
+        x: PAD + (i % cols) * (CARD_W + GAP),
+        y: PAD + Math.floor(i / cols) * (CARD_H + GAP)
+      };
+    });
+    save();
+    renderAll();
+  }
+
+  /* ---------------- 应用内确认框 ---------------- */
+  const dlg = $("#dialog");
+  let dlgCb = null;
+
+  function askConfirm(msg, onOk, okText){
+    $("#dlgTitle").textContent = "请确认";
+    $("#dlgMsg").textContent = msg;
+    $("#dlgOk").textContent = okText || "确定";
+    $("#dlgOk").className = "btn danger";
+    $("#dlgCancel").hidden = false;
+    dlgCb = onOk || null;
+    dlg.hidden = false;
+    setTimeout(() => $("#dlgOk").focus(), 30);
+  }
+
+  function showNotice(msg, okText){
+    $("#dlgTitle").textContent = "提示";
+    $("#dlgMsg").textContent = msg;
+    $("#dlgOk").textContent = okText || "知道了";
+    $("#dlgCancel").hidden = true;
+    $("#dlgOk").className = "btn primary";
+    dlgCb = null;
+    dlg.hidden = false;
+    setTimeout(() => $("#dlgOk").focus(), 30);
+  }
+
+  function closeDialog(){
+    dlg.hidden = true;
+    dlgCb = null;
+  }
+
+  $("#dlgCancel").addEventListener("click", closeDialog);
+  $("#dlgOk").addEventListener("click", () => {
+    const cb = dlgCb;
+    $("#dlgOk").className = "btn danger";
+    closeDialog();
+    if (cb) cb();
+  });
+  dlg.addEventListener("mousedown", e => { if (e.target === dlg) closeDialog(); });
+
+  /* ---------------- modal ---------------- */
+  const modal = $("#modal");
+  const form = $("#editForm");
+
+  function openEditor(id, opts){
+    opts = opts || {};
+    const t = id ? getTask(id) : null;
+    editing = { id: id || null, pos: opts.pos || null, isNew: !t };
+    $("#modalTitle").textContent = t ? "编辑待办" : "新建待办";
+    $("#fTitle").value = t ? t.title : "";
+    $("#fDue").value = t ? (t.due || "") : (opts.due || "");
+    $("#fPrio").value = t ? t.priority : (opts.priority || "mid");
+    $("#fNote").value = t ? (t.note || "") : "";
+    $("#fDelete").style.display = t ? "" : "none";
+    modal.hidden = false;
+    setTimeout(() => $("#fTitle").focus(), 30);
+  }
+
+  function closeEditor(){
+    modal.hidden = true;
+    editing = null;
+  }
+
+  form.addEventListener("submit", e => {
+    e.preventDefault();
+    const title = $("#fTitle").value.trim();
+    if (!title) { $("#fTitle").focus(); return; }
+    const due = $("#fDue").value || null;
+    const priority = $("#fPrio").value;
+    const note = $("#fNote").value.trim();
+
+    if (editing && editing.id) {
+      const t = getTask(editing.id);
+      if (t) {
+        t.title = title; t.due = due; t.priority = priority; t.note = note;
+      }
+    } else {
+      addTask({ title, due, priority, note, pos: editing && editing.pos });
+    }
+    save();
+    closeEditor();
+    renderAll();
+  });
+
+  $("#fDelete").addEventListener("click", () => {
+    if (!editing || !editing.id) return;
+    const id = editing.id;
+    askConfirm("确定删除这条待办？删除后无法撤销。", () => {
+      removeTask(id);
+      closeEditor();
+    });
+  });
+  $("#fCancel").addEventListener("click", closeEditor);
+  modal.addEventListener("mousedown", e => { if (e.target === modal) closeEditor(); });
+
+  /* ---------------- quick add ---------------- */
+  $("#quickForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const input = $("#qTitle");
+    const title = input.value.trim();
+    if (!title) { input.focus(); return; }
+    addTask({ title, due: $("#qDue").value || null, priority: $("#qPrio").value, note: "" });
+    input.value = "";
+    $("#qDue").value = "";
+    input.focus();
+  });
+
+  /* ---------------- filters / search / tools ---------------- */
+  $("#filterChips").addEventListener("click", e => {
+    const btn = e.target.closest(".chip");
+    if (!btn) return;
+    state.filter = btn.dataset.filter;
+    $$(".chip", $("#filterChips")).forEach(c => c.classList.toggle("active", c === btn));
+    renderBoard();
+  });
+
+  let searchTimer = null;
+  $("#search").addEventListener("input", e => {
+    clearTimeout(searchTimer);
+    const v = e.target.value;
+    searchTimer = setTimeout(() => {
+      state.query = v;
+      renderBoard();
+      renderDone();
+    }, 120);
+  });
+
+  $("#arrangeBtn").addEventListener("click", arrange);
+
+  const tlSwitch = $("#tlSwitch");
+  function syncTlSwitch(){
+    $$("[data-view]", tlSwitch).forEach(b => {
+      b.classList.toggle("active", b.dataset.view === state.tlView);
+    });
+  }
+  tlSwitch.addEventListener("click", e => {
+    const btn = e.target.closest("[data-view]");
+    if (!btn) return;
+    state.tlView = btn.dataset.view;
+    syncTlSwitch();
+    save();
+    renderTimeline();
+  });
+
+  const snapBtn = $("#snapBtn");
+  function syncSnapBtn(){
+    snapBtn.classList.toggle("on", state.snap);
+    snapBtn.setAttribute("aria-pressed", state.snap ? "true" : "false");
+  }
+  snapBtn.addEventListener("click", () => {
+    state.snap = !state.snap;
+    syncSnapBtn();
+    save();
+  });
+
+  $("#clearDone").addEventListener("click", () => {
+    const done = state.tasks.filter(t => t.done);
+    if (!done.length) return;
+    askConfirm("清空全部 " + done.length + " 条已完成任务？删除后无法撤销。", () => {
+      state.tasks = state.tasks.filter(t => !t.done);
+      save();
+      renderAll();
+    }, "清空");
+  });
+
+  /* ---------------- card button clicks ---------------- */
+  canvas.addEventListener("click", e => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    const card = btn.closest(".card");
+    if (!card) return;
+    const id = card.dataset.id;
+    const act = btn.dataset.act;
+    if (act === "done") completeTask(id);
+    else if (act === "edit") openEditor(id);
+    else if (act === "del") {
+      askConfirm("确定删除「" + (getTask(id) || {}).title + "」？删除后无法撤销。", () => removeTask(id));
+    }
+  });
+
+  doneList.addEventListener("click", e => {
+    const btn = e.target.closest("[data-act]");
+    if (!btn) return;
+    const item = btn.closest(".done-item");
+    if (!item) return;
+    const id = item.dataset.id;
+    if (btn.dataset.act === "restore") restoreTask(id);
+    else if (btn.dataset.act === "del") {
+      askConfirm("确定删除这条已完成任务？删除后无法撤销。", () => removeTask(id));
+    }
+  });
+
+  /* ---------------- drag & drop ---------------- */
+  function inside(pt, rect){
+    return pt.x >= rect.left && pt.x <= rect.right && pt.y >= rect.top && pt.y <= rect.bottom;
+  }
+
+  function startDrag(e){
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    const el = e.target.closest(".card, .done-item");
+    if (!el) return;
+    if (e.target.closest("button")) return;
+    const id = el.dataset.id;
+    const task = getTask(id);
+    if (!task) return;
+
+    const rect = el.getBoundingClientRect();
+    const isDone = el.classList.contains("done-item");
+
+    drag = {
+      id,
+      el,
+      source: isDone ? "done" : "board",
+      startX: e.clientX,
+      startY: e.clientY,
+      offsetX: e.clientX - rect.left,
+      offsetY: e.clientY - rect.top,
+      baseX: parseFloat(el.style.left) || 0,
+      baseY: parseFloat(el.style.top) || 0,
+      doneRect: donePanel.getBoundingClientRect(),
+      canvasRect: canvas.getBoundingClientRect(),
+      startScrollY: window.scrollY,
+      scrollDir: 0,
+      scrollRaf: 0,
+      moved: false,
+      ghost: null,
+      dx: 0,
+      dy: 0,
+      raf: 0
+    };
+
+    window.addEventListener("pointermove", onDragMove);
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* 旧浏览器忽略 */ }
+    e.preventDefault();
+  }
+
+  // 拖动时生成一个挂在 body 上的浮层，避免被画布裁切，并用 transform 保证跟手
+  function makeGhost(){
+    const rect = drag.el.getBoundingClientRect();
+    const g = drag.el.cloneNode(true);
+    g.classList.add("drag-ghost");
+    g.removeAttribute("tabindex");
+    g.style.position = "fixed";
+    g.style.left = rect.left + "px";
+    g.style.top = rect.top + "px";
+    g.style.width = rect.width + "px";
+    g.style.height = rect.height + "px";
+    g.style.transform = "translate3d(0,0,0)";
+    document.body.appendChild(g);
+    drag.ghost = g;
+    drag.el.classList.add("dragging-src");
+  }
+
+  function paintGhost(){
+    drag.raf = 0;
+    if (drag && drag.ghost) {
+      drag.ghost.style.transform = "translate3d(" + drag.dx + "px," + drag.dy + "px,0)";
+    }
+  }
+
+  // 拖动到视口上下边缘时自动滚动页面，方便把卡片送到最底部的完成区
+  function scrollWhileDragging(){
+    if (!drag || !drag.scrollDir) {
+      if (drag) drag.scrollRaf = 0;
+      return;
+    }
+    window.scrollBy(0, drag.scrollDir * 12);
+    drag.doneRect = donePanel.getBoundingClientRect();
+    drag.canvasRect = canvas.getBoundingClientRect();
+    const pt = { x: drag.lastX, y: drag.lastY };
+    donePanel.classList.toggle("drop-hot", drag.source === "board" && inside(pt, drag.doneRect));
+    canvas.classList.toggle("drop-hot", drag.source === "done" && inside(pt, drag.canvasRect));
+    drag.scrollRaf = requestAnimationFrame(scrollWhileDragging);
+  }
+
+  function onDragMove(e){
+    if (!drag) return;
+    drag.dx = e.clientX - drag.startX;
+    drag.dy = e.clientY - drag.startY;
+    drag.lastX = e.clientX;
+    drag.lastY = e.clientY;
+
+    if (!drag.moved) {
+      if (Math.hypot(drag.dx, drag.dy) < 4) return;
+      drag.moved = true;
+      document.body.classList.add("dragging");
+      makeGhost();
+    }
+    if (!drag.raf) drag.raf = requestAnimationFrame(paintGhost);
+
+    drag.doneRect = donePanel.getBoundingClientRect();
+    drag.canvasRect = canvas.getBoundingClientRect();
+
+    drag.scrollDir = e.clientY > window.innerHeight - 70 ? 1 : (e.clientY < 70 ? -1 : 0);
+    if (drag.scrollDir && !drag.scrollRaf) drag.scrollRaf = requestAnimationFrame(scrollWhileDragging);
+
+    const pt = { x: e.clientX, y: e.clientY };
+    donePanel.classList.toggle("drop-hot", drag.source === "board" && inside(pt, drag.doneRect));
+    canvas.classList.toggle("drop-hot", drag.source === "done" && inside(pt, drag.canvasRect));
+  }
+
+  function endDrag(e){
+    window.removeEventListener("pointermove", onDragMove);
+    window.removeEventListener("pointerup", endDrag);
+    window.removeEventListener("pointercancel", endDrag);
+    if (!drag) return;
+
+    const d = drag;
+    drag = null;
+    if (d.raf) cancelAnimationFrame(d.raf);
+    if (d.scrollRaf) cancelAnimationFrame(d.scrollRaf);
+    document.body.classList.remove("dragging");
+    donePanel.classList.remove("drop-hot");
+    canvas.classList.remove("drop-hot");
+    if (d.ghost) d.ghost.remove();
+    if (d.el) d.el.classList.remove("dragging-src");
+
+    // 只是点一下卡片，不打开编辑（修改只走“编辑”按钮）
+    if (!d.moved) return;
+
+    const pt = { x: e.clientX, y: e.clientY };
+    const canvasRect = canvas.getBoundingClientRect();
+    const overDone = inside(pt, donePanel.getBoundingClientRect());
+    const overBoard = inside(pt, canvasRect);
+
+    if (d.source === "board") {
+      if (overDone) {
+        completeTask(d.id);
+        return;
+      }
+      if (overBoard) {
+        const t = getTask(d.id);
+        if (t) {
+          const scrollDelta = window.scrollY - d.startScrollY;
+          t.pos = clampPos(d.baseX + d.dx, d.baseY + d.dy + scrollDelta);
+          save();
+        }
+      }
+      renderAll();
+      return;
+    }
+
+    // 从完成区拖回画布
+    if (overBoard) {
+      const x = e.clientX - canvasRect.left - d.offsetX;
+      const y = e.clientY - canvasRect.top - d.offsetY;
+      restoreTask(d.id, clampPos(x, y));
+    } else {
+      renderAll();
+    }
+  }
+
+  canvas.addEventListener("pointerdown", startDrag);
+  doneList.addEventListener("pointerdown", startDrag);
+
+  /* double click empty board to create at that point */
+  canvas.addEventListener("dblclick", e => {
+    if (e.target.closest(".card")) return;
+    const rect = canvas.getBoundingClientRect();
+    const pos = clampPos(e.clientX - rect.left - CARD_W / 2, e.clientY - rect.top - 30);
+    openEditor(null, { pos });
+  });
+
+  /* ---------------- misc ---------------- */
+  function tickClock(){
+    const d = new Date();
+    $("#nowClock").textContent = pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds());
+  }
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && !dlg.hidden) { closeDialog(); return; }
+    if (e.key === "Escape" && !modal.hidden) closeEditor();
+  });
+
+  let resizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (!drag) { renderBoard(); renderTimeline(); }
+    }, 160);
+  });
+
+  // 每分钟刷新“逾期”等相对时间
+  setInterval(() => { if (!drag && modal.hidden) renderAll(); }, 60000);
+  setInterval(tickClock, 1000);
+
+  /* ---------------- 导出 / 导入 ---------------- */
+  $("#exportBtn").addEventListener("click", () => {
+    exportBackup();
+    const el = $("#saveState");
+    el.classList.remove("warn");
+    el.textContent = "已导出备份文件，可随时导入恢复";
+  });
+  $("#importBtn").addEventListener("click", () => $("#importFile").click());
+  $("#importFile").addEventListener("change", e => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = "";
+    importBackup(file);
+  });
+  $("#storageAlert").addEventListener("click", () => {
+    $("#storageAlert").hidden = true;
+    exportBackup();
+  });
+
+  /* ---------------- init ---------------- */
+  load();
+  renderAll();
+  syncSnapBtn();
+  syncTlSwitch();
+  tickClock();
+
+  // 首次检查存储是否可用
+  (function checkStorage(){
+    try {
+      const probe = "__probe__";
+      localStorage.setItem(probe, "1");
+      localStorage.removeItem(probe);
+    } catch (e) {
+      const el = $("#saveState");
+      el.classList.add("warn");
+      el.textContent = "当前浏览器禁止自动保存，请用「导出备份」保存数据";
+      showStorageAlert();
+    }
+  })();
+})();
+</script>
+</body>
+</html>
