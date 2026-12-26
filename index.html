@@ -34,6 +34,7 @@
     font-size:14px;
     -webkit-font-smoothing:antialiased;
     line-height:1.6;
+    overflow-x:hidden;
   }
   body.dragging{cursor:grabbing;user-select:none;}
   button{font-family:inherit;}
@@ -463,16 +464,93 @@
   }
   .storage-alert.show{display:flex;}
 
+  /* ---------- 手机端竖排时间链 ---------- */
+  .tl-mobile{position:relative;padding:2px 0 0;}
+  .tlm-item{display:grid;grid-template-columns:78px 20px minmax(0,1fr);gap:6px;padding-bottom:12px;position:relative;}
+  .tlm-time{text-align:right;font-size:12px;line-height:1.45;color:var(--ink-soft);padding-top:3px;}
+  .tlm-time b{display:block;font-weight:600;color:var(--ink);font-size:12.5px;}
+  .tlm-time span{font-size:11px;}
+  .tlm-item.over .tlm-time,.tlm-item.over .tlm-time b{color:var(--terra);}
+  .tlm-rail{position:relative;display:flex;justify-content:center;}
+  .tlm-rail::before{
+    content:"";position:absolute;left:50%;top:0;bottom:-12px;width:2px;transform:translateX(-50%);
+    background:linear-gradient(180deg,rgba(157,183,199,.8),rgba(160,188,167,.8));
+  }
+  .tlm-item:last-child .tlm-rail::before{display:none;}
+  .tlm-dot{
+    width:11px;height:11px;margin-top:6px;border-radius:50%;z-index:1;
+    background:var(--paper);border:2.5px solid var(--blue);box-shadow:0 2px 6px rgba(140,116,88,.14);
+  }
+  .tlm-item.p-high .tlm-dot{border-color:var(--terra);}
+  .tlm-item.p-mid .tlm-dot{border-color:var(--mustard);}
+  .tlm-item.p-low .tlm-dot{border-color:var(--sage);}
+  .tlm-card{
+    background:#fffdf9;border:1px solid var(--line-soft);border-left:3px solid var(--blue);
+    border-radius:12px;padding:9px 11px;box-shadow:var(--shadow-sm);min-width:0;
+  }
+  .tlm-item.p-high .tlm-card{border-left-color:var(--terra);}
+  .tlm-item.p-mid .tlm-card{border-left-color:var(--mustard);}
+  .tlm-item.p-low .tlm-card{border-left-color:var(--sage);}
+  .tlm-title{
+    font-size:14px;font-weight:600;line-height:1.45;color:var(--ink);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  }
+  .tlm-meta{font-size:11px;color:var(--ink-faint);margin-top:3px;}
+  .tlm-item.done{opacity:.55;}
+  .tlm-item.done .tlm-title{text-decoration:line-through;color:var(--ink-soft);}
+  .tlm-now{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:var(--sage-deep);font-size:11px;font-weight:600;}
+  .tlm-now::before,.tlm-now::after{content:"";height:0;flex:1;border-top:1.5px dashed rgba(139,171,151,.6);}
+
   @media (max-width:640px){
-    .app{padding:18px 14px 38px;}
-    .composer{grid-template-columns:1fr;grid-template-areas:"title" "due" "prio" "btn";}
-    #qTitle{min-height:56px;font-size:14.5px;}
-    .overview{width:100%;}
-    .progress{flex:1;min-width:80px;}
-    .search{width:120px;}
-    .board-wrap{margin:4px 6px 8px;}
-    .board{min-height:620px;}
+    .app{padding:14px 12px 34px;}
+    .top{gap:12px;margin-bottom:14px;}
+    .brand h1{font-size:19px;}
+    .brand .sub{font-size:11.5px;}
+
+    .overview{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%;}
+    .stat{min-width:0;padding:7px 2px;border-radius:12px;}
+    .stat b{font-size:17px;}
+    .stat span{font-size:10.5px;white-space:nowrap;}
+    .progress{grid-column:1/-1;width:100%;height:6px;}
+
+    .composer{
+      grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "due" "prio" "btn";
+      gap:8px;padding:10px;border-radius:16px;margin-bottom:12px;
+    }
+    #qTitle{min-height:52px;font-size:14.5px;padding:13px 14px;border-radius:13px;}
+    .composer input,.composer select{
+      min-height:40px;padding:9px 12px;font-size:13.5px;border-radius:11px;width:100%;min-width:0;max-width:100%;
+    }
+    .composer input[type="datetime-local"]{font-size:13.5px;line-height:1.2;}
+    .composer .btn.primary{min-height:44px;font-size:14px;width:100%;}
+
+    .panel-head{padding:13px 14px 9px;gap:8px;}
+    .tl-hint{display:none;}
+    .tl-switch{display:none;}
+    .tl-scroll{padding:0 10px 6px;}
+    .tl-track{height:auto;min-height:0;}
+
+    .tools{width:100%;gap:6px;}
+    .chips{flex:0 0 auto;}
+    .search{width:100%;flex:1 1 100%;}
+    .board-wrap{margin:4px 8px 8px;}
+    .board.mobile{
+      display:flex;flex-direction:column;gap:10px;
+      padding:10px;height:auto!important;min-height:0!important;
+    }
+    .board.mobile .card{
+      position:relative;left:auto!important;top:auto!important;
+      width:100%;height:auto;min-height:0;
+      cursor:default;touch-action:auto;
+    }
+    .board.mobile .card:hover{transform:none;}
+    .board.mobile .grip{display:none;}
+    .board.mobile .card-foot{justify-content:flex-end;}
+    .board.mobile .foot-actions{opacity:1;}
+    .board-wrap.mobile .board-empty{position:static;padding:44px 14px;}
     .done-item{flex:1 1 100%;max-width:none;}
+    .done-hint{padding:2px 14px 10px;}
+    footer.foot{flex-direction:column;gap:8px;margin-top:14px;}
   }
 </style>
 </head>
@@ -698,6 +776,8 @@
   let drag = null;
   let editing = null;
 
+  function isCompact(){ return window.innerWidth <= 640; }
+
   /* ---------------- utils ---------------- */
   function uid(){ return "t_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7); }
   function esc(s){
@@ -725,6 +805,16 @@
     const hm = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
     if (sameDay(d, now)) return hm;
     return (d.getMonth() + 1) + "/" + d.getDate() + " " + hm;
+  }
+  function fmtShortDay(due){
+    const d = new Date(due), now = new Date();
+    const tm = new Date(now); tm.setDate(now.getDate() + 1);
+    const yt = new Date(now); yt.setDate(now.getDate() - 1);
+    if (sameDay(d, now)) return "今天";
+    if (sameDay(d, tm)) return "明天";
+    if (sameDay(d, yt)) return "昨天";
+    const y = d.getFullYear() === now.getFullYear() ? "" : d.getFullYear() + "年";
+    return y + (d.getMonth() + 1) + "月" + d.getDate() + "日";
   }
   function isOverdue(t){ return !t.done && t.due && toMs(t.due) < Date.now(); }
   function isToday(due){
@@ -811,7 +901,7 @@
       save();
     }
     normalizeTasks();
-    fixOverlaps();
+    if (!isCompact()) fixOverlaps();
   }
 
   /* 卡片变高后，旧布局可能出现轻微重叠：只做小幅度下移 */
@@ -924,15 +1014,14 @@
       .filter(t => t.due)
       .sort((a, b) => toMs(a.due) - toMs(b.due));
 
+    const view = isCompact() ? "mobile" : state.tlView;
+
     $("#tlCount").textContent = list.length;
     tlTrack.innerHTML = "";
-    tlTrack.classList.toggle("snake", state.tlView === "snake");
-    tlScroll.classList.toggle("snake", state.tlView === "snake");
+    tlTrack.classList.toggle("snake", view === "snake");
+    tlScroll.classList.toggle("snake", view === "snake");
     tlTrack.style.width = "";
     tlTrack.style.height = "";
-    $("#tlHint").textContent = state.tlView === "snake"
-      ? "蛇形折返排列 · 无需左右拖动 · 自动适应宽度"
-      : "按时间自然排序 · 间隔越远，舒展得越开";
 
     if (!list.length) {
       tlTrack.classList.remove("snake");
@@ -942,11 +1031,63 @@
       em.textContent = "还没有带时间的待办 · 给任务设定时间后，它会自动出现在这条时间链上";
       tlTrack.appendChild(em);
       tlTrack.style.width = "100%";
+      if (isCompact()) tlTrack.style.height = "132px";
       return;
     }
 
-    if (state.tlView === "snake") renderSnake(list);
+    if (view === "mobile") {
+      $("#tlHint").textContent = "自上而下按时间排列 · 虚线处表示现在";
+      renderMobileTimeline(list);
+      return;
+    }
+
+    $("#tlHint").textContent = view === "snake"
+      ? "蛇形折返排列 · 无需左右拖动 · 自动适应宽度"
+      : "按时间自然排序 · 间隔越远，舒展得越开";
+
+    if (view === "snake") renderSnake(list);
     else renderLinear(list);
+  }
+
+  /* 手机端：竖向时间链，字号更大更清楚 */
+  function renderMobileTimeline(list){
+    tlTrack.style.width = "100%";
+    const wrap = document.createElement("div");
+    wrap.className = "tl-mobile";
+    const now = Date.now();
+    let nowDone = false;
+
+    list.forEach(t => {
+      const ms = toMs(t.due);
+      if (!nowDone && ms > now) {
+        const n = document.createElement("div");
+        n.className = "tlm-now";
+        n.textContent = "现在";
+        wrap.appendChild(n);
+        nowDone = true;
+      }
+      const over = isOverdue(t);
+      const d = new Date(t.due);
+      const item = document.createElement("div");
+      item.className = "tlm-item p-" + t.priority + (t.done ? " done" : "") + (over ? " over" : "");
+      item.innerHTML =
+        '<div class="tlm-time"><b>' + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + "</b>" +
+          "<span>" + esc(fmtShortDay(t.due)) + " · " + WEEK[d.getDay()] + "</span></div>" +
+        '<div class="tlm-rail"><span class="tlm-dot"></span></div>' +
+        '<div class="tlm-card">' +
+          '<div class="tlm-title">' + esc(t.title) + "</div>" +
+          '<div class="tlm-meta">' + PRIO_LABEL[t.priority] +
+            (t.done ? " · 已完成" : (over ? " · " + overdueText(t.due) : "")) + "</div>" +
+        "</div>";
+      wrap.appendChild(item);
+    });
+    if (!nowDone) {
+      const n = document.createElement("div");
+      n.className = "tlm-now";
+      n.textContent = "现在";
+      wrap.appendChild(n);
+    }
+    tlTrack.appendChild(wrap);
   }
 
   function renderLinear(list){
@@ -1139,7 +1280,7 @@
     return true;
   }
 
-  function cardHTML(t, x, y){
+  function cardHTML(t, x, y, compact){
     const over = isOverdue(t);
     const dueText = over
       ? overdueText(t.due) + " · " + WEEK[new Date(t.due).getDay()]
@@ -1147,8 +1288,9 @@
     const dueChip = t.due
       ? '<span class="chip-due' + (over ? " over" : "") + '" title="' + esc(fmtDue(t.due)) + '">' + esc(dueText) + "</span>"
       : '<span class="chip-due none">无时间</span>';
+    const posStyle = compact ? "" : 'style="left:' + x + "px;top:" + y + 'px" ';
     return '<article class="card p-' + t.priority + '" data-id="' + t.id + '" ' +
-      'style="left:' + x + "px;top:" + y + 'px" tabindex="0">' +
+      posStyle + 'tabindex="0">' +
       '<div class="card-head">' +
         '<span class="prio">' + PRIO_LABEL[t.priority] + "</span>" +
         dueChip +
@@ -1167,9 +1309,15 @@
   }
 
   function renderBoard(){
+    const compact = isCompact();
+    canvas.classList.toggle("mobile", compact);
+    boardWrap.classList.toggle("mobile", compact);
+    canvas.style.height = "";
+
     const openAll = state.tasks.filter(t => !t.done);
     openAll.forEach(t => { if (!t.pos) t.pos = findFreeSpot(); });
-    openAll.sort((a, b) => a.pos.y - b.pos.y || a.pos.x - b.pos.x);
+    if (compact) openAll.sort(cmpTask);
+    else openAll.sort((a, b) => a.pos.y - b.pos.y || a.pos.x - b.pos.x);
 
     const w = canvas.clientWidth || boardWrap.clientWidth || 900;
     let maxY = 0;
@@ -1179,10 +1327,10 @@
       const y = Math.max(8, t.pos.y);
       maxY = Math.max(maxY, y + CARD_H);
       if (!matchTask(t)) return;
-      html += cardHTML(t, x, y);
+      html += cardHTML(t, x, y, compact);
     });
     canvas.innerHTML = html;
-    canvas.style.height = Math.max(720, maxY + 110) + "px";
+    if (!compact) canvas.style.height = Math.max(720, maxY + 110) + "px";
     boardEmpty.classList.toggle("show", openAll.length === 0);
   }
 
@@ -1215,10 +1363,25 @@
   }
 
   function renderAll(){
+    applyCompactCopy();
     renderStats();
     renderTimeline();
     renderBoard();
     renderDone();
+  }
+
+  /* 手机端更换操作提示（没有拖拽，改用按钮） */
+  function applyCompactCopy(){
+    const compact = isCompact();
+    boardEmpty.innerHTML = compact
+      ? "<b>桌面是空的</b><span>在上方输入框记下一件事<br>点卡片右上角的 ✓ 即可完成</span>"
+      : "<b>桌面是空的</b><span>在上方输入框记下一件事，或双击这里直接放下一条<br>卡片可以随手挪动，拖到最下方就表示完成</span>";
+    const hint = $(".done-hint");
+    if (hint) {
+      hint.textContent = compact
+        ? "点卡片右上角的 ✓ 可完成任务；点 ↩ 可以恢复"
+        : "把卡片拖到这里的任意位置，就算完成；从这边拖回上方画布，可以重新开始";
+    }
   }
 
   /* ---------------- actions ---------------- */
@@ -1476,6 +1639,7 @@
   }
 
   function startDrag(e){
+    if (isCompact()) return; // 手机端为列表布局，不支持自由拖动
     if (e.button !== 0 && e.pointerType === "mouse") return;
     const el = e.target.closest(".card, .done-item");
     if (!el) return;
@@ -1658,7 +1822,7 @@
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-      if (!drag) { renderBoard(); renderTimeline(); }
+      if (!drag) renderAll();
     }, 160);
   });
 
